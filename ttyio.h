@@ -103,7 +103,7 @@ void tty_dsend_n(int fd, cap* restrict c, size_t n);
 void tty_fsend_n(cap* restrict c, size_t n, FILE* restrict file);
 
 /* Colors */
-/* Colors don't have a fallback. If tcaps.color_max is 0, no color is set. */
+/* Colors don't have a fallback. If the terminal has no colors (tcaps.color_max <= 0), no color is set. */
 int tty_color_set(int color);
 int tty_color_bg_set(int color);
 #define tty_color_reset() tty_send(&tcaps.color_reset)
