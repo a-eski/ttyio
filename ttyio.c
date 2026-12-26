@@ -489,7 +489,8 @@ void tty_dsend_n(int fd, cap* restrict c, size_t n)
 
 int tty_color_set(int color)
 {
-    if (!tcaps.color_max)
+    // color_max is -1 when the terminal has no colors (e.g. TERM=dumb), and color_set has no fallback
+    if (tcaps.color_max <= 0 || !tcaps.color_set.val)
         return 0;
 
     char buf[TTY_BUF_SIZE] = {0};
@@ -503,7 +504,7 @@ int tty_color_set(int color)
 
 int tty_color_bg_set(int color)
 {
-    if (!tcaps.color_max)
+    if (tcaps.color_max <= 0 || !tcaps.color_bg_set.val)
         return 0;
 
     char buf[TTY_BUF_SIZE] = {0};
