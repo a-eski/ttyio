@@ -340,7 +340,7 @@ int tty_puts(const char* restrict str)
 int tty_fputs(const char* restrict str, FILE* restrict file)
 {
     int printed = fputs(str, file);
-    tty_send(&tcaps.newline);
+    tty_fsend(&tcaps.newline, file); // was tty_send: the newline went to stdout, not file
     return printed;
 }
 
@@ -413,12 +413,38 @@ int tty_dprintln(int fd, const char* restrict fmt, ...)
     return printed;
 }
 
+/* tty_error_color_set
+ * Color for error messages. Written to stderr with the message, and only when stderr is a terminal:
+ * the escape sequences used to go to stdout, ending up in pipes, files, and the output of scripts.
+ */
+static void tty_error_color_set(int color)
+{
+    if (tcaps.color_max <= 0 || !tcaps.color_set.val || !isatty(STDERR_FILENO))
+        return;
+
+    char buf[TTY_BUF_SIZE] = {0};
+    size_t len = unibi_run(tcaps.color_set.val, (unibi_var_t[9]){[0] = unibi_var_from_num(color)}, buf, TTY_BUF_SIZE);
+    fflush(stderr);
+    if (write(STDERR_FILENO, buf, len) == -1)
+        return;
+}
+
+static void tty_error_color_reset(void)
+{
+    if (tcaps.color_max <= 0 || !tcaps.color_reset.val || !tcaps.color_reset.len || !isatty(STDERR_FILENO))
+        return;
+
+    fflush(stderr);
+    if (write(STDERR_FILENO, tcaps.color_reset.val, tcaps.color_reset.len) == -1)
+        return;
+}
+
 int tty_perror(const char* restrict msg)
 {
     char* err_str = strerror(errno);
-    tty_color_set(TTYIO_RED_ERROR);
+    tty_error_color_set(TTYIO_RED_ERROR);
     int printed = tty_fprint(stderr, "%s: ", msg);
-    tty_color_reset();
+    tty_error_color_reset();
     printed += tty_fprint(stderr, "%s", err_str);
     tty_fsend(&tcaps.newline, stderr);
     return printed;
@@ -426,17 +452,16 @@ int tty_perror(const char* restrict msg)
 
 int tty_perrorf(const char* restrict fmt, ...)
 {
+    char* err_str = strerror(errno); // before printing anything, which can change errno
     int printed;
-    tty_color_set(TTYIO_RED_ERROR);
+    tty_error_color_set(TTYIO_RED_ERROR);
     va_list args;
     va_start(args, fmt);
     printed = vfprintf(stderr, fmt, args);
     va_end(args);
-    char* err_str = strerror(errno);
-    tty_color_reset();
+    tty_error_color_reset();
     printed += tty_fprint(stderr, ": %s", err_str);
-    fflush(stderr);
-    tty_send(&tcaps.newline);
+    tty_fsend(&tcaps.newline, stderr); // was tty_send: the newline went to stdout
     return printed;
 }
 
