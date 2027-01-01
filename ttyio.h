@@ -62,6 +62,7 @@ void tty_deinit_input_mode(void);
 void tty_deinit(void);
 
 /* Output, tracks pos of cursor for you and stores in term */
+/* These return EOF when the write fails (a full disk, a closed pipe), with the reason in errno. */
 int tty_putc_invis();
 int tty_putc(char c);
 int tty_fputc(FILE* restrict file, char c);

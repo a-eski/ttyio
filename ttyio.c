@@ -257,78 +257,80 @@ void tty_deinit(void)
     tty_deinit_input_mode();
 }
 
+/* tty_write_all
+ * Write n bytes, in several parts if needed: a pipe or a full disk can take only a part of them.
+ * Returns: n, or EOF when the write fails, with the reason in errno.
+ */
+static int tty_write_all(int fd, const char* restrict buf, size_t n)
+{
+    size_t done = 0;
+    while (done < n) {
+        ssize_t written = write(fd, buf + done, n - done);
+        if (written == -1)
+            return EOF;
+        done += (size_t)written;
+    }
+    return (int)n;
+}
+
 int tty_putc_invis()
 {
     char c = '\n';
-    _MAYBE_UNUSED_ int printed = write(STDOUT_FILENO, &c, 1);
-    assert(printed != EOF && printed == 1);
-    return 1;
+    return tty_write_all(STDOUT_FILENO, &c, 1);
 }
 
 int tty_putc(char c)
 {
-    _MAYBE_UNUSED_ int printed = write(STDOUT_FILENO, &c, 1);
-    assert(printed != EOF && printed == 1);
-    return 1;
+    return tty_write_all(STDOUT_FILENO, &c, 1);
 }
 
 int tty_fputc(FILE* restrict file, char c)
 {
-    _MAYBE_UNUSED_ int printed = write(fileno(file), &c, 1);
-    assert(printed != EOF && printed == 1);
-    return 1;
+    return tty_write_all(fileno(file), &c, 1);
 }
 
 int tty_dputc(int fd, char c)
 {
-    _MAYBE_UNUSED_ int printed = write(fd, &c, 1);
-    assert(printed != EOF && printed == 1);
-    return 1;
+    return tty_write_all(fd, &c, 1);
 }
 
 int tty_write(const char* restrict buf, size_t n)
 {
-    int printed = write(STDOUT_FILENO, buf, n);
-    assert(printed != EOF && (size_t)printed == n);
-    return printed;
+    return tty_write_all(STDOUT_FILENO, buf, n);
 }
 
 int tty_writeln(const char* restrict buf, size_t n)
 {
-    int printed = write(STDOUT_FILENO, buf, n);
-    assert(printed != EOF && (size_t)printed == n);
-    tty_send(&tcaps.newline);
+    int printed = tty_write_all(STDOUT_FILENO, buf, n);
+    if (printed == EOF || tty_send(&tcaps.newline))
+        return EOF;
     return printed;
 }
 
 int tty_fwrite(FILE* restrict file, const char* restrict buf, size_t n)
 {
-    int printed = write(fileno(file), buf, n);
-    assert(printed != EOF && (size_t)printed == n);
-    return printed;
+    return tty_write_all(fileno(file), buf, n);
 }
 
 int tty_fwriteln(FILE* restrict file, const char* restrict buf, size_t n)
 {
     int fd = fileno(file);
-    int printed = write(fd, buf, n);
-    assert(printed != EOF && (size_t)printed == n);
-    tty_dsend(fd, &tcaps.newline);
+    int printed = tty_write_all(fd, buf, n);
+    if (printed == EOF || tty_dsend(fd, &tcaps.newline))
+        return EOF;
     return printed;
 }
 
 int tty_dwrite(int fd, const char* restrict buf, size_t n)
 {
-    int printed = write(fd, buf, n);
-    assert(printed != EOF && (size_t)printed == n);
-    return printed;
+    return tty_write_all(fd, buf, n);
 }
 
 int tty_dwriteln(int fd, const char* restrict buf, size_t n)
 {
-    int printed = write(fd, buf, n);
-    assert(printed != EOF && (size_t)printed == n);
-    tty_dsend(fd, &tcaps.newline);
+    int printed = tty_write_all(fd, buf, n);
+    if (printed == EOF || tty_dsend(fd, &tcaps.newline))
+        return EOF;
     return printed;
 }
 
